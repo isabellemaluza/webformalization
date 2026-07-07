@@ -53,11 +53,11 @@ record js_state =
    Propriedades de objetos
    ========================================================================== *)
 
-fun get_prop :: "string ⇒ (string * js_vle) list ⇒ js_vle option" where
+fun get_prop :: "string => (string * js_vle) list => js_vle option" where
   "get_prop key [] = None"
 | "get_prop key ((k,v)#xs) = (if k = key then Some v else get_prop key xs)"
 
-fun update_prop :: "string ⇒ js_vle ⇒ (string * js_vle) list ⇒ (string * js_vle) list" where
+fun update_prop :: "string => js_vle => (string * js_vle) list => (string * js_vle) list" where
   "update_prop key val [] = [(key,val)]"
 | "update_prop key val ((k,v)#xs) =
      (if k = key then (key,val)#xs else (k,v)#update_prop key val xs)"
@@ -66,92 +66,92 @@ fun update_prop :: "string ⇒ js_vle ⇒ (string * js_vle) list ⇒ (string * j
    Pilha (variáveis léxicas)
    ========================================================================== *)
 
-fun lookup_stack :: "string ⇒ stack ⇒ js_vle option" where
+fun lookup_stack :: "string => stack => js_vle option" where
   "lookup_stack x [] = None"
 | "lookup_stack x (frame # rest) =
      (case map_of frame x of
-        Some v ⇒ Some v
-      | None   ⇒ lookup_stack x rest)"
+        Some v => Some v
+      | None   => lookup_stack x rest)"
 
-fun load_var :: "string ⇒ js_state ⇒ js_vle option" where
+fun load_var :: "string => js_state => js_vle option" where
   "load_var x state = lookup_stack x (Stack_s state)"
 
-fun update_in_frame :: "string ⇒ js_vle ⇒ frame ⇒ frame" where
+fun update_in_frame :: "string => js_vle => frame => frame" where
   "update_in_frame x v [] = [(x,v)]"
 | "update_in_frame x v ((k,val)#xs) =
      (if x = k then (x,v)#xs else (k,val)#update_in_frame x v xs)"
 
-fun write_var :: "string ⇒ js_vle ⇒ js_state ⇒ js_state" where
+fun write_var :: "string => js_vle => js_state => js_state" where
   "write_var x v state =
      (case Stack_s state of
-        []          ⇒ state⦇Stack_s := [[(x,v)]]⦈
-      | frame # rest ⇒ state⦇Stack_s := update_in_frame x v frame # rest⦈)"
+        []          => state(|Stack_s := [[(x,v)]]|)
+      | frame # rest => state(|Stack_s := update_in_frame x v frame # rest|))"
 
-fun push_frame :: "frame ⇒ js_state ⇒ js_state" where
-  "push_frame f state = state⦇Stack_s := f # Stack_s state⦈"
+fun push_frame :: "frame => js_state => js_state" where
+  "push_frame f state = state(|Stack_s := f # Stack_s state|)"
 
-fun pop_frame :: "js_state ⇒ js_state" where
+fun pop_frame :: "js_state => js_state" where
   "pop_frame state =
      (case Stack_s state of
-        []       ⇒ state
-      | _ # rest ⇒ state⦇Stack_s := rest⦈)"
+        []       => state
+      | _ # rest => state(|Stack_s := rest|))"
 
 (* ==========================================================================
    Heap
    ========================================================================== *)
 
-fun load_object :: "nat ⇒ js_state ⇒ js_vle option" where
+fun load_object :: "nat => js_state => js_vle option" where
   "load_object obj_id state =
-     (case find (λ(k, v). k = obj_id) (Heap_s state) of
-        None        ⇒ None
-      | Some (_, v) ⇒ Some v)"
+     (case find (%(k, v). k = obj_id) (Heap_s state) of
+        None        => None
+      | Some (_, v) => Some v)"
 
-fun load_global :: "string ⇒ js_state ⇒ js_vle option" where
+fun load_global :: "string => js_state => js_vle option" where
   "load_global name state =
      (case load_object 0 state of
-        Some (VWindow props) ⇒ get_prop name props
-      | _                    ⇒ None)"
+        Some (VWindow props) => get_prop name props
+      | _                    => None)"
 
-fun alloc_object :: "(string * js_vle) list ⇒ js_state ⇒ (nat * js_state)" where
+fun alloc_object :: "(string * js_vle) list => js_state => (nat * js_state)" where
   "alloc_object props state =
      (let new_id   = length (Heap_s state);
           new_heap = (new_id, VObject props) # Heap_s state
-      in (new_id, state⦇Heap_s := new_heap⦈))"
+      in (new_id, state(|Heap_s := new_heap|)))"
 
-fun alloc_dom_element :: "string ⇒ (string * js_vle) list ⇒ js_state ⇒ (nat * js_state)" where
+fun alloc_dom_element :: "string => (string * js_vle) list => js_state => (nat * js_state)" where
   "alloc_dom_element tag props state =
      (let new_id   = length (Heap_s state);
           new_heap = (new_id, VDOMElement tag props) # Heap_s state
-      in (new_id, state⦇Heap_s := new_heap⦈))"
+      in (new_id, state(|Heap_s := new_heap|)))"
 
-fun write_object :: "nat ⇒ js_vle ⇒ js_state ⇒ js_state" where
+fun write_object :: "nat => js_vle => js_state => js_state" where
   "write_object obj_id v state =
-     (let new_heap = (obj_id, v) # filter (λ(k, _). k ≠ obj_id) (Heap_s state)
-      in state⦇Heap_s := new_heap⦈)"
+     (let new_heap = (obj_id, v) # filter (%(k, _). k ~= obj_id) (Heap_s state)
+      in state(|Heap_s := new_heap|))"
 
-fun remove_object :: "nat ⇒ js_state ⇒ js_state" where
+fun remove_object :: "nat => js_state => js_state" where
   "remove_object obj_id state =
-     state⦇Heap_s := filter (λ(k,_). k ≠ obj_id) (Heap_s state)⦈"
+     state(|Heap_s := filter (%(k,_). k ~= obj_id) (Heap_s state)|)"
 
-fun write_dom_element :: "nat ⇒ string ⇒ (string * js_vle) list ⇒ js_state ⇒ js_state" where
+fun write_dom_element :: "nat => string => (string * js_vle) list => js_state => js_state" where
   "write_dom_element obj_id tag props state = write_object obj_id (VDOMElement tag props) state"
 
-fun write_window :: "nat ⇒ (string * js_vle) list ⇒ js_state ⇒ js_state" where
+fun write_window :: "nat => (string * js_vle) list => js_state => js_state" where
   "write_window obj_id props state = write_object obj_id (VWindow props) state"
 
-fun insert_dom_element :: "nat ⇒ string ⇒ (string * js_vle) list ⇒ js_state ⇒ js_state" where
+fun insert_dom_element :: "nat => string => (string * js_vle) list => js_state => js_state" where
   "insert_dom_element obj_id tag props state = write_object obj_id (VDOMElement tag props) state"
 
 (* Operação de domínio reutilizada por: o builtin changeColor (JSEval),
    os testes de querySelector (JSQuerySelector) e as provas de idempotência
    (JSProofs). Antes existiam três implementações distintas disso — agora
    é uma só. *)
-fun change_element_color :: "nat ⇒ string ⇒ js_state ⇒ js_state" where
+fun change_element_color :: "nat => string => js_state => js_state" where
   "change_element_color obj_id color state =
      (case load_object obj_id state of
-        Some (VDOMElement tag props) ⇒
+        Some (VDOMElement tag props) =>
           write_dom_element obj_id tag (update_prop ''color'' (VString color) props) state
-      | _ ⇒ state)"
+      | _ => state)"
 
 (* ==========================================================================
    Estado inicial canônico
@@ -163,7 +163,7 @@ fun change_element_color :: "nat ⇒ string ⇒ js_state ⇒ js_state" where
    ========================================================================== *)
 
 definition browser_init_state :: js_state where
-  "browser_init_state = ⦇
+  "browser_init_state = (|
      Stack_s  = [],
      Heap_s   = [
        (0, VWindow [
@@ -174,7 +174,7 @@ definition browser_init_state :: js_state where
      ],
      Events_s = [],
      Alerts_s = []
-   ⦈"
+   |)"
 
 value "browser_init_state"
 value "load_object 0 browser_init_state"

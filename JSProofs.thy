@@ -28,7 +28,7 @@ lemma write_object_idempotent:
   by (simp add: write_object.simps)
 
 lemma find_filter_none:
-  "find (λ(k,v). k = obj_id) (filter (λ(k,_). k ≠ obj_id) xs) = None"
+  "find (%(k,v). k = obj_id) (filter (%(k,_). k ~= obj_id) xs) = None"
   by (induct xs) auto
 
 (* Trocar a cor do mesmo elemento para a mesma cor duas vezes é o mesmo
