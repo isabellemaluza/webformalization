@@ -2,16 +2,14 @@ theory JSEvents
 imports JSDOM JSEval
 begin
 
-(* Antes esta theory tinha seu PRÓPRIO eval_expr (assinatura
-   expr => nat => js_state => (js_state × js_output list)), que só entendia
-   ESeq e chamadas literais a "alert"/"changeColor". Isso duplicava o
-   avaliador oficial e não suportava EIf, EBinOp, EAssign, closures, etc.
+(* ==========================================================================
+   Event dispatch
 
-   Agora o disparo de evento é: achar o objeto DOM alvo no heap, ler a
-   propriedade do handler (onclick/onmouseover), e rodar o corpo com o
-   avaliador oficial (JSEval.run_handler), que já injeta "this" e já
-   aplica os efeitos de alert/changeColor diretamente no estado. Não há
-   mais lista de "outputs" para aplicar depois — ver JSRender. *)
+   Dispatching an event: find the target DOM element in the heap, read the
+   handler property for the event kind (onclick / onmouseover), and run
+   its body with the evaluator (JSEval.run_handler), which binds "this"
+   and applies the effects of the builtins directly to the state.
+   ========================================================================== *)
 
 datatype js_event_kind =
     EvClick
@@ -38,5 +36,27 @@ value "make_event_handler EvClick 99 dom_state"
 
 value "Alerts_s (make_event_handler EvClick 2 dom_state)"
 value "load_object 1 (make_event_handler EvClick 2 dom_state)"
+
+(* --------------------------------------------------------------------------
+   Behaviour of the sample button: clicking it records the alert and turns
+   the paragraph (id 1) blue, while the button itself (id 2) is unchanged.
+   -------------------------------------------------------------------------- *)
+
+lemma click_button_alerts:
+  "Alerts_s (make_event_handler EvClick 2 dom_state) = [''Ola'']"
+  by eval
+
+lemma click_button_turns_paragraph_blue:
+  "load_object 1 (make_event_handler EvClick 2 dom_state) =
+   Some (VDOMElement ''p''
+           [(''text'', VString ''Ola''),
+            (''id'', VString ''msg''),
+            (''color'', VString ''blue'')])"
+  by eval
+
+lemma click_button_keeps_button:
+  "load_object 2 (make_event_handler EvClick 2 dom_state) =
+   load_object 2 dom_state"
+  by eval
 
 end

@@ -1,0 +1,36 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{isabelle,isabellesym}
+\usepackage{pdfsetup}
+
+\urlstyle{rm}
+\isabellestyle{it}
+
+\begin{document}
+
+\title{A Formal Model of JavaScript DOM Events in Isabelle/HOL}
+\author{Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira}
+\maketitle
+
+\begin{abstract}
+We present an executable formal model of a fragment of JavaScript running
+in a web browser: a heap-based memory model with a global window object,
+DOM elements built from an HTML surface syntax, a fuel-based expression
+evaluator with builtins (alert, changeColor, createElement,
+getElementById), event dispatch for click and mouseover handlers,
+querySelector, and rendering of the heap back to HTML.
+On top of this model we prove event absorption properties (events without
+a matching handler leave the state unchanged), idempotence and
+last-write-wins laws for DOM updates, preservation of a heap
+well-formedness invariant, locality of heap writes, and properties of an
+observational equivalence based on the rendered HTML and the alert
+history.
+\end{abstract}
+
+\tableofcontents
+
+\parindent 0pt\parskip 0.5ex
+
+\input{session}
+
+\end{document}

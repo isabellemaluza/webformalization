@@ -2,9 +2,17 @@ theory JSDOM
 imports JSHTMLSyntax
 begin
 
-(* Constrói o DOM (sempre como VDOMElement no heap — nunca VObject "fingindo"
-   ser elemento, nunca uma árvore js_node/node à parte) a partir da sintaxe
-   HTML de superfície. *)
+(* ==========================================================================
+   DOM construction
+
+   Builds the DOM in the heap from the HTML surface syntax.  Every element
+   is stored as a VDOMElement heap entry.
+
+   Modelling simplification: only the top-level nodes of the document are
+   allocated.  For an element, the text of its DIRECT text children is
+   collected into a "text" property; nested child elements are not
+   allocated.
+   ========================================================================== *)
 
 fun attr_to_prop :: "html_attr => (string * js_vle) list" where
   "attr_to_prop (Attr key val)   = [(key, VString val)]"
@@ -35,6 +43,8 @@ fun build_dom_list :: "html_node list => js_state => js_state" where
      (let (_, s1) = build_dom_node n state
       in build_dom_list ns s1)"
 
+(* Sample document: a paragraph and a button whose onclick handler shows
+   an alert and turns the paragraph (found through getElementById) blue. *)
 definition sample_html :: "html_node list" where
   "sample_html = [
      HtmlElement ''p''
@@ -45,14 +55,17 @@ definition sample_html :: "html_node list" where
           (ESeq
              (ECall (EVar ''alert'') [EConst (VString ''Ola'')])
              (ECall (EVar ''changeColor'')
-                    [EVar ''this'', EConst (VString ''blue'')]))]
+                    [ECall (EVar ''getElementById'') [EConst (VString ''msg'')],
+                     EConst (VString ''blue'')]))]
        [HtmlText ''Clique'']
    ]"
 
-(* Estado canônico "com conteúdo": construído sempre a partir do estado
-   inicial canônico (browser_init_state, definido em JSMemoryModel) —
-   nunca com um heap escrito à mão. Esta é a referência usada por
-   JSEvents, JSRender, JSQuerySelector e JSProofs. *)
+(* Canonical state with content, always built from the canonical initial
+   state browser_init_state (JSMemoryModel).  This is the reference state
+   used by JSEvents, JSRender, JSQuerySelector and JSProofs.
+     id 0: window
+     id 1: paragraph p#msg
+     id 2: button with an onclick handler *)
 definition dom_state :: js_state where
   "dom_state = build_dom_list sample_html browser_init_state"
 

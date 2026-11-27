@@ -2,6 +2,10 @@ theory JSHTMLSyntax
 imports JSMemoryModel
 begin
 
+(* ==========================================================================
+   Surface syntax of HTML documents
+   ========================================================================== *)
+
 datatype html_attr =
     Attr string string
   | AttrOnClick expr
@@ -22,7 +26,8 @@ value "HtmlElement ''button''
             (ESeq
                (ECall (EVar ''alert'') [EConst (VString ''Ola'')])
                (ECall (EVar ''changeColor'')
-                      [EVar ''this'', EConst (VString ''blue'')]))]
+                      [ECall (EVar ''getElementById'') [EConst (VString ''msg'')],
+                       EConst (VString ''blue'')]))]
          [HtmlText ''Clique'']"
 
 end

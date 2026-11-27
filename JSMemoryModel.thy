@@ -3,13 +3,14 @@ imports Complex_Main
 begin
 
 (* ==========================================================================
-   Tipos base
+   Base types
    ========================================================================== *)
 
 datatype builtin =
     BAlert
   | BChangeColor
   | BCreateElement
+  | BGetElementById
 
 datatype js_vle =
     VNumber real
@@ -21,7 +22,7 @@ datatype js_vle =
   | VRef nat
   | VObject "(string * js_vle) list"
   | VWindow "(string * js_vle) list"
-  | VDOMElement string "(string * js_vle) list"   (* representação ÚNICA de elemento DOM *)
+  | VDOMElement string "(string * js_vle) list"   (* the single representation of DOM elements *)
   | VFunction "string list" expr "(string * js_vle) list"
   | VBuiltin builtin
   | VTypeError string
@@ -50,7 +51,7 @@ record js_state =
   Alerts_s :: "string list"
 
 (* ==========================================================================
-   Propriedades de objetos
+   Object properties
    ========================================================================== *)
 
 fun get_prop :: "string => (string * js_vle) list => js_vle option" where
@@ -63,7 +64,7 @@ fun update_prop :: "string => js_vle => (string * js_vle) list => (string * js_v
      (if k = key then (key,val)#xs else (k,v)#update_prop key val xs)"
 
 (* ==========================================================================
-   Pilha (variáveis léxicas)
+   Stack (lexical variables)
    ========================================================================== *)
 
 fun lookup_stack :: "string => stack => js_vle option" where
@@ -112,15 +113,19 @@ fun load_global :: "string => js_state => js_vle option" where
         Some (VWindow props) => get_prop name props
       | _                    => None)"
 
+fun max_heap_id :: "heap => nat" where
+  "max_heap_id [] = 0"
+| "max_heap_id ((k,_)#rest) = max k (max_heap_id rest)"
+
 fun alloc_object :: "(string * js_vle) list => js_state => (nat * js_state)" where
   "alloc_object props state =
-     (let new_id   = length (Heap_s state);
+     (let new_id   = max_heap_id (Heap_s state) + 1;
           new_heap = (new_id, VObject props) # Heap_s state
       in (new_id, state(|Heap_s := new_heap|)))"
 
 fun alloc_dom_element :: "string => (string * js_vle) list => js_state => (nat * js_state)" where
   "alloc_dom_element tag props state =
-     (let new_id   = length (Heap_s state);
+     (let new_id   = max_heap_id (Heap_s state) + 1;
           new_heap = (new_id, VDOMElement tag props) # Heap_s state
       in (new_id, state(|Heap_s := new_heap|)))"
 
@@ -142,10 +147,9 @@ fun write_window :: "nat => (string * js_vle) list => js_state => js_state" wher
 fun insert_dom_element :: "nat => string => (string * js_vle) list => js_state => js_state" where
   "insert_dom_element obj_id tag props state = write_object obj_id (VDOMElement tag props) state"
 
-(* Operação de domínio reutilizada por: o builtin changeColor (JSEval),
-   os testes de querySelector (JSQuerySelector) e as provas de idempotência
-   (JSProofs). Antes existiam três implementações distintas disso — agora
-   é uma só. *)
+(* Domain operation shared by the changeColor builtin (JSEval), the
+   querySelector examples (JSQuerySelector) and the idempotence proofs
+   (JSProofs). *)
 fun change_element_color :: "nat => string => js_state => js_state" where
   "change_element_color obj_id color state =
      (case load_object obj_id state of
@@ -154,12 +158,32 @@ fun change_element_color :: "nat => string => js_state => js_state" where
       | _ => state)"
 
 (* ==========================================================================
-   Estado inicial canônico
+   Element lookup in document order
 
-   Um único estado inicial "vazio" (só a window global com os builtins).
-   Qualquer estado "com DOM" é obtido aplicando alloc_dom_element /
-   build_dom_list (ver JSDOM) sobre este estado — nunca escrevendo o heap
-   à mão com ids fixos.
+   Allocation always uses a fresh identifier larger than every identifier
+   in the heap, so identifiers increase in document order.  The heap list
+   itself is NOT in document order (allocation and writes put entries at
+   the front), so lookups that must follow document order sort the heap
+   by identifier first.
+   ========================================================================== *)
+
+fun has_id :: "string => js_vle => bool" where
+  "has_id x (VDOMElement _ props) = (get_prop ''id'' props = Some (VString x))"
+| "has_id x _ = False"
+
+definition element_by_id :: "string => js_state => nat option" where
+  "element_by_id x st =
+     (case find (%(k, v). has_id x v) (sort_key fst (Heap_s st)) of
+        None        => None
+      | Some (k, _) => Some k)"
+
+(* ==========================================================================
+   Canonical initial state
+
+   A single "empty" initial state containing only the global window with
+   the builtins.  Every state with DOM content is obtained by applying
+   alloc_dom_element / build_dom_list (see JSDOM) to this state, never by
+   writing heap entries with fixed identifiers by hand.
    ========================================================================== *)
 
 definition browser_init_state :: js_state where
@@ -167,9 +191,10 @@ definition browser_init_state :: js_state where
      Stack_s  = [],
      Heap_s   = [
        (0, VWindow [
-             (''alert'',        VBuiltin BAlert),
-             (''changeColor'',  VBuiltin BChangeColor),
-             (''createElement'', VBuiltin BCreateElement)
+             (''alert'',          VBuiltin BAlert),
+             (''changeColor'',    VBuiltin BChangeColor),
+             (''createElement'',  VBuiltin BCreateElement),
+             (''getElementById'', VBuiltin BGetElementById)
            ])
      ],
      Events_s = [],

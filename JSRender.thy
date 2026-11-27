@@ -2,11 +2,13 @@ theory JSRender
 imports JSEvents
 begin
 
-(* A antiga camada js_output / apply_output / step foi removida: como
-   JSEval agora aplica os efeitos de alert/changeColor diretamente no
-   js_state durante a avaliação, não existe mais uma lista de "outputs"
-   intermediária para "aplicar" depois. Quem quiser mudar a cor de um
-   elemento usa JSMemoryModel.change_element_color diretamente. *)
+(* ==========================================================================
+   Rendering the heap back to HTML
+
+   tohtml collects the DOM elements of the heap, orders them by their
+   position in the document (dom_pos) and converts them back to the HTML
+   surface syntax.
+   ========================================================================== *)
 
 type_synonym dom_pos = "(nat * nat) list"
 
@@ -68,7 +70,7 @@ fun strip_pos :: "(nat * html_node) list => html_node list" where
 definition tohtml :: "js_state => dom_pos => html_node list" where
   "tohtml state pos = strip_pos (sort_by_pos (collect_dom_nodes (Heap_s state) pos))"
 
-(* heap_start = 1 porque o id 0 é sempre a VWindow em browser_init_state *)
+(* heap_start = 1 because id 0 is always the VWindow of browser_init_state *)
 definition sample_pos :: dom_pos where
   "sample_pos = build_pos sample_html 1 0"
 
@@ -76,14 +78,14 @@ value "dom_state"
 value "sample_pos"
 value "tohtml dom_state sample_pos"
 
-(* Dispara o click no botão (obj 2); o estado resultante já tem o alerta
-   registrado e a cor do parágrafo (obj 1) trocada — sem passo intermediário. *)
+(* Clicking the button (obj 2): the resulting state already contains the
+   alert and the paragraph (obj 1) rendered in blue. *)
 value "make_event_handler EvClick 2 dom_state"
 value "Alerts_s (make_event_handler EvClick 2 dom_state)"
 value "load_object 1 (make_event_handler EvClick 2 dom_state)"
 value "tohtml (make_event_handler EvClick 2 dom_state) sample_pos"
 
-(* Mudar a cor diretamente, sem passar por evento algum *)
+(* Changing a color directly, without any event *)
 value "tohtml (change_element_color 1 ''red'' dom_state) sample_pos"
 
 end

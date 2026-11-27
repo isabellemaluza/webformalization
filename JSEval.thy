@@ -3,24 +3,20 @@ imports JSMemoryModel
 begin
 
 (* ==========================================================================
-   Avaliador OFICIAL.
+   Expression evaluator
 
-   Antes existiam três avaliadores incompatíveis (JSMemoryModelCmt.eval,
-   JSEventSimulation.eval_expr_fuel, JSEvents.eval_expr). Este arquivo
-   consolida tudo num único avaliador, baseado no antigo eval_expr_fuel
-   (o mais completo: total via fuel, thread do estado, suporta EAssign e
-   closures). Duas correções em relação ao original:
+   eval_expr_fuel is total thanks to an explicit fuel argument; it threads
+   the state through evaluation and supports assignment and closures.
+   Unbound variables are looked up among the globals of the window (heap
+   id 0), so the builtins alert, changeColor, createElement and
+   getElementById are resolved there.  Builtins update the js_state
+   directly in the same evaluation step.
 
-     1. Faltava o caso de ESeq (usado pelos handlers onclick com
-        alert(...) seguido de changeColor(...)); adicionado abaixo.
-     2. EVar agora cai para load_global quando a variável não está na
-        pilha, para que "alert" / "changeColor" / "createElement"
-        resolvam para os builtins da window (heap id 0).
-
-   Os builtins (alert, changeColor, createElement) deixam de devolver uma
-   lista de "outputs" para serem aplicados depois (como em JSEvents/
-   JSRender antigos) — eles alteram o js_state diretamente, no mesmo
-   passo da avaliação. Isso elimina a necessidade do tipo js_output.
+   Fuel exhaustion and runtime errors are kept apart:
+     - None                     : evaluation ran out of fuel;
+     - Some (VTypeError m, st)  : evaluation finished with a runtime error.
+   Running out of fuel in any sub-evaluation makes the whole evaluation
+   return None.  This is what makes fuel monotonicity provable (JSFuel).
    ========================================================================== *)
 
 fun is_truthy :: "js_vle => bool" where
@@ -42,96 +38,117 @@ fun eval_binop :: "string => js_vle => js_vle => js_vle" where
   "eval_binop ''+'' (VNumber a) (VNumber b) = VNumber (a + b)"
 | "eval_binop op _ _ = VTypeError (''Unsupported binop: '' @ op)"
 
-fun eval_expr_fuel  :: "nat => expr => js_state => (js_vle * js_state)"
-and eval_exprs_fuel :: "nat => expr list => js_state => (js_vle list * js_state)"
-where
-  "eval_expr_fuel 0 e st = (VTypeError ''Out of fuel'', st)"
+(* Application of a builtin to already evaluated arguments.  Builtins never
+   consume fuel. *)
+fun apply_builtin :: "builtin => js_vle list => js_state => (js_vle * js_state)" where
+  "apply_builtin BAlert vargs st =
+     (case vargs of
+        [VString msg] => (VUndefined, st(|Alerts_s := Alerts_s st @ [msg]|))
+      | _             => (VTypeError ''alert: bad args'', st))"
+| "apply_builtin BChangeColor vargs st =
+     (case vargs of
+        [VRef obj_id, VString color] =>
+          (VUndefined, change_element_color obj_id color st)
+      | _ => (VTypeError ''changeColor: bad args'', st))"
+| "apply_builtin BCreateElement vargs st =
+     (case vargs of
+        [VString tag] =>
+          (let (new_id, st1) = alloc_dom_element tag [] st
+           in (VRef new_id, st1))
+      | _ => (VTypeError ''createElement: bad args'', st))"
+| "apply_builtin BGetElementById vargs st =
+     (case vargs of
+        [VString x] =>
+          (case element_by_id x st of
+             Some k => (VRef k, st)
+           | None   => (VNull, st))
+      | _ => (VTypeError ''getElementById: bad args'', st))"
 
-| "eval_expr_fuel (Suc n) (EConst v) st = (v, st)"
+fun eval_expr_fuel  :: "nat => expr => js_state => (js_vle * js_state) option"
+and eval_exprs_fuel :: "nat => expr list => js_state => (js_vle list * js_state) option"
+where
+  "eval_expr_fuel 0 e st = None"
+
+| "eval_expr_fuel (Suc n) (EConst v) st = Some (v, st)"
 
 | "eval_expr_fuel (Suc n) (EVar x) st =
      (case load_var x st of
-        Some v => (v, st)
+        Some v => Some (v, st)
       | None =>
           (case load_global x st of
-             Some v => (v, st)
-           | None   => (VUndefined, st)))"
+             Some v => Some (v, st)
+           | None   => Some (VUndefined, st)))"
 
 | "eval_expr_fuel (Suc n) (EAssign x e) st =
-     (let (v, st1) = eval_expr_fuel n e st
-      in (v, write_var x v st1))"
+     (case eval_expr_fuel n e st of
+        None => None
+      | Some (v, st1) => Some (v, write_var x v st1))"
 
 | "eval_expr_fuel (Suc n) (EBinOp op e1 e2) st =
-     (let (v1, st1) = eval_expr_fuel n e1 st;
-          (v2, st2) = eval_expr_fuel n e2 st1
-      in (eval_binop op v1 v2, st2))"
+     (case eval_expr_fuel n e1 st of
+        None => None
+      | Some (v1, st1) =>
+          (case eval_expr_fuel n e2 st1 of
+             None => None
+           | Some (v2, st2) => Some (eval_binop op v1 v2, st2)))"
 
 | "eval_expr_fuel (Suc n) (EIf c t f) st =
-     (let (vc, st1) = eval_expr_fuel n c st
-      in if is_truthy vc then eval_expr_fuel n t st1 else eval_expr_fuel n f st1)"
+     (case eval_expr_fuel n c st of
+        None => None
+      | Some (vc, st1) =>
+          (if is_truthy vc then eval_expr_fuel n t st1 else eval_expr_fuel n f st1))"
 
 | "eval_expr_fuel (Suc n) (ESeq e1 e2) st =
-     (let (_, st1) = eval_expr_fuel n e1 st
-      in eval_expr_fuel n e2 st1)"
+     (case eval_expr_fuel n e1 st of
+        None => None
+      | Some (_, st1) => eval_expr_fuel n e2 st1)"
 
 | "eval_expr_fuel (Suc n) (EReturn e) st = eval_expr_fuel n e st"
 
 | "eval_expr_fuel (Suc n) (ECall fexp args) st =
-     (let (vf, st1)     = eval_expr_fuel n fexp st;
-          (vargs, st2)  = eval_exprs_fuel n args st1
-      in case vf of
-           VBuiltin BAlert =>
-             (case vargs of
-                [VString msg] => (VUndefined, st2(|Alerts_s := Alerts_s st2 @ [msg]|))
-              | _             => (VTypeError ''alert: bad args'', st2))
+     (case eval_expr_fuel n fexp st of
+        None => None
+      | Some (vf, st1) =>
+          (case eval_exprs_fuel n args st1 of
+             None => None
+           | Some (vargs, st2) =>
+               (case vf of
+                  VBuiltin b => Some (apply_builtin b vargs st2)
+                | VFunction params body clos_env =>
+                    (case eval_expr_fuel n body
+                            (push_frame (zip params vargs @ clos_env) st2) of
+                       None => None
+                     | Some (vres, st3) => Some (vres, pop_frame st3))
+                | _ => Some (VTypeError ''Call on non-function'', st2))))"
 
-         | VBuiltin BChangeColor =>
-             (case vargs of
-                [VRef obj_id, VString color] =>
-                  (VUndefined, change_element_color obj_id color st2)
-              | _ => (VTypeError ''changeColor: bad args'', st2))
-
-         | VBuiltin BCreateElement =>
-             (case vargs of
-                [VString tag] =>
-                  (let (new_id, st3) = alloc_dom_element tag [] st2
-                   in (VRef new_id, st3))
-              | _ => (VTypeError ''createElement: bad args'', st2))
-
-         | VFunction params body clos_env =>
-             (let call_frame = zip params vargs @ clos_env;
-                  st3        = push_frame call_frame st2;
-                  (vres, st4) = eval_expr_fuel n body st3;
-                  st5        = pop_frame st4
-              in (vres, st5))
-
-         | _ => (VTypeError ''Call on non-function'', st2))"
-
-| "eval_exprs_fuel 0 es st = ([], st)"
-| "eval_exprs_fuel (Suc n) [] st = ([], st)"
+| "eval_exprs_fuel 0 es st = None"
+| "eval_exprs_fuel (Suc n) [] st = Some ([], st)"
 | "eval_exprs_fuel (Suc n) (e # es) st =
-     (let (v1, st1) = eval_expr_fuel n e st;
-          (vs, st2) = eval_exprs_fuel n es st1
-      in (v1 # vs, st2))"
+     (case eval_expr_fuel n e st of
+        None => None
+      | Some (v1, st1) =>
+          (case eval_exprs_fuel n es st1 of
+             None => None
+           | Some (vs, st2) => Some (v1 # vs, st2)))"
 
 definition default_fuel :: nat where
   "default_fuel = 200"
 
-definition eval_expr :: "expr => js_state => (js_vle * js_state)" where
+definition eval_expr :: "expr => js_state => (js_vle * js_state) option" where
   "eval_expr e st = eval_expr_fuel default_fuel e st"
 
-definition eval_exprs :: "expr list => js_state => (js_vle list * js_state)" where
+definition eval_exprs :: "expr list => js_state => (js_vle list * js_state) option" where
   "eval_exprs es st = eval_exprs_fuel default_fuel es st"
 
-(* Executa o corpo de um handler de evento (ex.: onclick) associado ao
-   elemento target_id, vinculando "this" a uma referência ao próprio
-   elemento. Usado por JSEvents.make_event_handler. *)
+(* Runs the body of an event handler (e.g. onclick) attached to element
+   target_id, binding "this" to a reference to that element.  If the
+   handler runs out of fuel, the event has no effect.  Used by
+   JSEvents.make_event_handler. *)
 fun run_handler :: "nat => js_vle => js_state => js_state" where
   "run_handler target_id (VFunction params body clos_env) st =
-     (let frame       = clos_env @ [(''this'', VRef target_id)];
-          st1         = push_frame frame st;
-          (_, st2)    = eval_expr body st1
-      in pop_frame st2)"
+     (case eval_expr body (push_frame (clos_env @ [(''this'', VRef target_id)]) st) of
+        None          => st
+      | Some (_, st1) => pop_frame st1)"
 | "run_handler _ _ st = st"
 
 value "eval_expr (EBinOp ''+'' (EConst (VNumber 1)) (EConst (VNumber 2))) browser_init_state"

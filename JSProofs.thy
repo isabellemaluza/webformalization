@@ -2,12 +2,9 @@ theory JSProofs
 imports JSRender JSQuerySelector
 begin
 
-(* NOTA: no texto original, pelo menos dois teoremas vieram sem o "="
-   entre os dois lados da igualdade (efeito colateral de ter colado de
-   um editor que "engoliu" o caractere). Isso foi corrigido abaixo.
-   O teorema que falava de "apply_output (OutChangeColor ...)" foi
-   reescrito em termos de change_element_color, já que a camada
-   js_output/apply_output foi eliminada (ver JSRender). *)
+(* ==========================================================================
+   Algebraic properties of heap and DOM operations
+   ========================================================================== *)
 
 lemma update_prop_idempotent:
   "update_prop k v (update_prop k v ps) = update_prop k v ps"
@@ -31,8 +28,8 @@ lemma find_filter_none:
   "find (%(k,v). k = obj_id) (filter (%(k,_). k ~= obj_id) xs) = None"
   by (induct xs) auto
 
-(* Trocar a cor do mesmo elemento para a mesma cor duas vezes é o mesmo
-   que trocar uma vez. *)
+(* Changing the color of the same element to the same color twice is the
+   same as changing it once. *)
 theorem change_element_color_idempotent:
   "change_element_color obj_id color (change_element_color obj_id color state)
    = change_element_color obj_id color state"
@@ -90,7 +87,7 @@ theorem remove_insert_present:
    = Some (VDOMElement tag props)"
   by (simp add: load_object.simps insert_dom_element.simps write_object.simps)
 
-(* --- demonstrações (value), agora todas sobre dom_state / change_element_color --- *)
+(* --- executable examples on dom_state --- *)
 
 value "change_element_color 1 ''blue'' dom_state"
 value "change_element_color 1 ''blue'' (change_element_color 1 ''blue'' dom_state)"
