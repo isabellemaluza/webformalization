@@ -19,18 +19,44 @@ DOM elements built from an HTML surface syntax, a fuel-based expression
 evaluator with builtins (alert, changeColor, createElement,
 getElementById), event dispatch for click and mouseover handlers,
 querySelector, and rendering of the heap back to HTML.
-On top of this model we prove event absorption properties (events without
-a matching handler leave the state unchanged), idempotence and
+On top of this model we prove fuel monotonicity of the evaluator, an
+event reordering theorem (events whose handlers change distinct elements
+commute in any state), event absorption properties (events without a
+matching handler leave the state unchanged), idempotence and
 last-write-wins laws for DOM updates, preservation of a heap
-well-formedness invariant, locality of heap writes, and properties of an
-observational equivalence based on the rendered HTML and the alert
-history.
+well-formedness invariant, and locality of heap writes.
 \end{abstract}
 
 \tableofcontents
 
 \parindent 0pt\parskip 0.5ex
 
+\section*{Related publications}
+
+This formalization accompanies the papers
+\cite{arith-fatec-2025,web-conic-2025,events-siicusp-2026,dom-conic-2026}.
+
 \input{session}
+
+\begin{thebibliography}{9}
+
+\bibitem{arith-fatec-2025}
+An Application of Formal Verification to Arithmetic Expressions.
+Fatec Lins, 2025.
+
+\bibitem{web-conic-2025}
+Formalization of Web Concepts Using Isabelle/HOL.
+CONIC, 2025.
+
+\bibitem{events-siicusp-2026}
+Formal Verification of Event Independence and Reordering in JavaScript
+Using Isabelle/HOL.
+SIICUSP, 2026.
+
+\bibitem{dom-conic-2026}
+Formal Verification of DOM Query Operations in Isabelle/HOL.
+CONIC, 2026.
+
+\end{thebibliography}
 
 \end{document}
