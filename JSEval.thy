@@ -1,23 +1,23 @@
+(*  Title:      WebFormalization/JSEval.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>Expression evaluator\<close>
+
 theory JSEval
 imports JSMemoryModel
 begin
 
-(* ==========================================================================
-   Expression evaluator
+text \<open>
+\<^verbatim>\<open>eval_expr_fuel\<close> is total thanks to an explicit fuel argument; it threads the state through evaluation and supports assignment and closures. Unbound variables are looked up among the globals of the window (heap id 0), so the builtins alert, changeColor, createElement and getElementById are resolved there. Builtins update the \<^verbatim>\<open>js_state\<close> directly in the same evaluation step.
 
-   eval_expr_fuel is total thanks to an explicit fuel argument; it threads
-   the state through evaluation and supports assignment and closures.
-   Unbound variables are looked up among the globals of the window (heap
-   id 0), so the builtins alert, changeColor, createElement and
-   getElementById are resolved there.  Builtins update the js_state
-   directly in the same evaluation step.
+Fuel exhaustion and runtime errors are kept apart:
 
-   Fuel exhaustion and runtime errors are kept apart:
-     - None                     : evaluation ran out of fuel;
-     - Some (VTypeError m, st)  : evaluation finished with a runtime error.
-   Running out of fuel in any sub-evaluation makes the whole evaluation
-   return None.  This is what makes fuel monotonicity provable (JSFuel).
-   ========================================================================== *)
+  \<^item> None : evaluation ran out of fuel;
+  \<^item> Some (VTypeError m, st) : evaluation finished with a runtime error.
+
+Running out of fuel in any sub-evaluation makes the whole evaluation return None. This is what makes fuel monotonicity provable (JSFuel).
+\<close>
 
 fun is_truthy :: "js_vle => bool" where
   "is_truthy (VBool b)        = b"
@@ -38,8 +38,9 @@ fun eval_binop :: "string => js_vle => js_vle => js_vle" where
   "eval_binop ''+'' (VNumber a) (VNumber b) = VNumber (a + b)"
 | "eval_binop op _ _ = VTypeError (''Unsupported binop: '' @ op)"
 
-(* Application of a builtin to already evaluated arguments.  Builtins never
-   consume fuel. *)
+text \<open>
+Application of a builtin to already evaluated arguments. Builtins never consume fuel.
+\<close>
 fun apply_builtin :: "builtin => js_vle list => js_state => (js_vle * js_state)" where
   "apply_builtin BAlert vargs st =
      (case vargs of
@@ -140,18 +141,14 @@ definition eval_expr :: "expr => js_state => (js_vle * js_state) option" where
 definition eval_exprs :: "expr list => js_state => (js_vle list * js_state) option" where
   "eval_exprs es st = eval_exprs_fuel default_fuel es st"
 
-(* Runs the body of an event handler (e.g. onclick) attached to element
-   target_id, binding "this" to a reference to that element.  If the
-   handler runs out of fuel, the event has no effect.  Used by
-   JSEvents.make_event_handler. *)
+text \<open>
+Runs the body of an event handler (e.g. onclick) attached to element \<^verbatim>\<open>target_id\<close>, binding "this" to a reference to that element. If the handler runs out of fuel, the event has no effect. Used by \<^verbatim>\<open>JSEvents.make_event_handler\<close>.
+\<close>
 fun run_handler :: "nat => js_vle => js_state => js_state" where
   "run_handler target_id (VFunction params body clos_env) st =
      (case eval_expr body (push_frame (clos_env @ [(''this'', VRef target_id)]) st) of
         None          => st
       | Some (_, st1) => pop_frame st1)"
 | "run_handler _ _ st = st"
-
-value "eval_expr (EBinOp ''+'' (EConst (VNumber 1)) (EConst (VNumber 2))) browser_init_state"
-value "eval_expr (ECall (EVar ''alert'') [EConst (VString ''oi'')]) browser_init_state"
 
 end

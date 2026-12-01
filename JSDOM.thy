@@ -1,18 +1,18 @@
+(*  Title:      WebFormalization/JSDOM.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>DOM construction\<close>
+
 theory JSDOM
 imports JSHTMLSyntax
 begin
 
-(* ==========================================================================
-   DOM construction
+text \<open>
+Builds the DOM in the heap from the HTML surface syntax. Every element is stored as a VDOMElement heap entry.
 
-   Builds the DOM in the heap from the HTML surface syntax.  Every element
-   is stored as a VDOMElement heap entry.
-
-   Modelling simplification: only the top-level nodes of the document are
-   allocated.  For an element, the text of its DIRECT text children is
-   collected into a "text" property; nested child elements are not
-   allocated.
-   ========================================================================== *)
+Modelling simplification: only the top-level nodes of the document are allocated. For an element, the text of its DIRECT text children is collected into a "text" property; nested child elements are not allocated.
+\<close>
 
 fun attr_to_prop :: "html_attr => (string * js_vle) list" where
   "attr_to_prop (Attr key val)   = [(key, VString val)]"
@@ -43,8 +43,9 @@ fun build_dom_list :: "html_node list => js_state => js_state" where
      (let (_, s1) = build_dom_node n state
       in build_dom_list ns s1)"
 
-(* Sample document: a paragraph and a button whose onclick handler shows
-   an alert and turns the paragraph (found through getElementById) blue. *)
+text \<open>
+Sample document: a paragraph and a button whose onclick handler shows an alert and turns the paragraph (found through getElementById) blue.
+\<close>
 definition sample_html :: "html_node list" where
   "sample_html = [
      HtmlElement ''p''
@@ -60,19 +61,14 @@ definition sample_html :: "html_node list" where
        [HtmlText ''Clique'']
    ]"
 
-(* Canonical state with content, always built from the canonical initial
-   state browser_init_state (JSMemoryModel).  This is the reference state
-   used by JSEvents, JSRender, JSQuerySelector and JSProofs.
-     id 0: window
-     id 1: paragraph p#msg
-     id 2: button with an onclick handler *)
+text \<open>
+Canonical state with content, always built from the canonical initial state \<^verbatim>\<open>browser_init_state\<close> (JSMemoryModel). This is the reference state used by JSEvents, JSRender, JSQuerySelector and JSProofs.
+
+  \<^item> id 0: window
+  \<^item> id 1: paragraph \<^verbatim>\<open>p#msg\<close>
+  \<^item> id 2: button with an onclick handler
+\<close>
 definition dom_state :: js_state where
   "dom_state = build_dom_list sample_html browser_init_state"
-
-value "sample_html"
-value "dom_state"
-value "load_object 0 dom_state"
-value "load_object 1 dom_state"
-value "load_object 2 dom_state"
 
 end

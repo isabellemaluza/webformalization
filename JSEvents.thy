@@ -1,15 +1,16 @@
+(*  Title:      WebFormalization/JSEvents.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>Event dispatch\<close>
+
 theory JSEvents
 imports JSDOM JSEval
 begin
 
-(* ==========================================================================
-   Event dispatch
-
-   Dispatching an event: find the target DOM element in the heap, read the
-   handler property for the event kind (onclick / onmouseover), and run
-   its body with the evaluator (JSEval.run_handler), which binds "this"
-   and applies the effects of the builtins directly to the state.
-   ========================================================================== *)
+text \<open>
+Dispatching an event: find the target DOM element in the heap, read the handler property for the event kind (onclick / onmouseover), and run its body with the evaluator (\<^verbatim>\<open>JSEval.run_handler\<close>), which binds "this" and applies the effects of the builtins directly to the state.
+\<close>
 
 datatype js_event_kind =
     EvClick
@@ -29,18 +30,9 @@ fun make_event_handler :: "js_event_kind => nat => js_state => js_state" where
               | None   => state)
          | _ => state)"
 
-value "dom_state"
-value "make_event_handler EvClick 2 dom_state"
-value "make_event_handler EvMouseOver 2 dom_state"
-value "make_event_handler EvClick 99 dom_state"
-
-value "Alerts_s (make_event_handler EvClick 2 dom_state)"
-value "load_object 1 (make_event_handler EvClick 2 dom_state)"
-
-(* --------------------------------------------------------------------------
-   Behaviour of the sample button: clicking it records the alert and turns
-   the paragraph (id 1) blue, while the button itself (id 2) is unchanged.
-   -------------------------------------------------------------------------- *)
+text \<open>
+Behaviour of the sample button: clicking it records the alert and turns the paragraph (id 1) blue, while the button itself (id 2) is unchanged.
+\<close>
 
 lemma click_button_alerts:
   "Alerts_s (make_event_handler EvClick 2 dom_state) = [''Ola'']"

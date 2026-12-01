@@ -19,3 +19,4 @@ session WebFormalization = HOL +
     JSFrameRule
   document_files
     "root.tex"
+    "root.bib"

@@ -31,32 +31,35 @@ well-formedness invariant, and locality of heap writes.
 
 \parindent 0pt\parskip 0.5ex
 
-\section*{Related publications}
+\section*{Introduction}
 
+Client-side web applications react to user events: clicking a button or
+moving the mouse over an element runs a JavaScript handler that may
+change the document.  This entry gives a small, executable model of this
+setting in Isabelle/HOL and proves properties of event handling that a
+developer relies on informally, such as the fact that events without a
+handler have no effect, or that handlers acting on different elements
+can be run in any order.
+
+\paragraph{Related work.}
+The Archive of Formal Proofs already contains a detailed formalization
+of the Document Object Model by Brucker and
+Herzberg~\cite{brucker.ea:core-dom:2018,Core_DOM-AFP}, later extended to
+the safely composable DOM and to web
+components~\cite{Core_SC_DOM-AFP,DOM_Components-AFP}.  Those entries
+focus on the node tree and on the operations of the DOM standard that
+query and modify it.  The present entry is complementary: it uses a much
+simpler DOM, but models the execution of JavaScript event handlers by an
+expression evaluator, and reasons about events, the effect of their
+handlers on the document, and the order in which they are dispatched.
+
+\paragraph{Publications.}
 This formalization accompanies the papers
 \cite{arith-fatec-2025,web-conic-2025,events-siicusp-2026,dom-conic-2026}.
 
 \input{session}
 
-\begin{thebibliography}{9}
-
-\bibitem{arith-fatec-2025}
-An Application of Formal Verification to Arithmetic Expressions.
-Fatec Lins, 2025.
-
-\bibitem{web-conic-2025}
-Formalization of Web Concepts Using Isabelle/HOL.
-CONIC, 2025.
-
-\bibitem{events-siicusp-2026}
-Formal Verification of Event Independence and Reordering in JavaScript
-Using Isabelle/HOL.
-SIICUSP, 2026.
-
-\bibitem{dom-conic-2026}
-Formal Verification of DOM Query Operations in Isabelle/HOL.
-CONIC, 2026.
-
-\end{thebibliography}
+\bibliographystyle{abbrv}
+\bibliography{root}
 
 \end{document}

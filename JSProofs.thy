@@ -1,10 +1,16 @@
+(*  Title:      WebFormalization/JSProofs.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>Algebraic properties of heap and DOM operations\<close>
+
 theory JSProofs
 imports JSRender JSQuerySelector
 begin
 
-(* ==========================================================================
-   Algebraic properties of heap and DOM operations
-   ========================================================================== *)
+text \<open>
+Algebraic laws of the heap and DOM operations: idempotence of property updates, writes and color changes, last-write-wins for repeated writes, and the interaction of insertion and removal.
+\<close>
 
 lemma update_prop_idempotent:
   "update_prop k v (update_prop k v ps) = update_prop k v ps"
@@ -28,8 +34,9 @@ lemma find_filter_none:
   "find (%(k,v). k = obj_id) (filter (%(k,_). k ~= obj_id) xs) = None"
   by (induct xs) auto
 
-(* Changing the color of the same element to the same color twice is the
-   same as changing it once. *)
+text \<open>
+Changing the color of the same element to the same color twice is the same as changing it once.
+\<close>
 theorem change_element_color_idempotent:
   "change_element_color obj_id color (change_element_color obj_id color state)
    = change_element_color obj_id color state"
@@ -87,20 +94,5 @@ theorem remove_insert_present:
    = Some (VDOMElement tag props)"
   by (simp add: load_object.simps insert_dom_element.simps write_object.simps)
 
-(* --- executable examples on dom_state --- *)
-
-value "change_element_color 1 ''blue'' dom_state"
-value "change_element_color 1 ''blue'' (change_element_color 1 ''blue'' dom_state)"
-value "change_element_color 1 ''blue'' (change_element_color 1 ''blue'' dom_state)
-       = change_element_color 1 ''blue'' dom_state"
-
-value "write_dom_element 1 ''p'' [(''text'', VString ''Oi''), (''color'', VString ''blue'')] dom_state"
-value "write_dom_element 1 ''p'' [(''text'', VString ''Oi''), (''color'', VString ''blue'')]
-         (write_dom_element 1 ''p'' [(''text'', VString ''Oi''), (''color'', VString ''blue'')] dom_state)"
-
-value "load_object 1 (write_object 1 (VString ''b'') (write_object 1 (VString ''a'') dom_state))"
-value "load_object 1 (write_dom_element 1 ''p'' [(''color'', VString ''blue'')]
-         (write_dom_element 1 ''p'' [(''color'', VString ''red'')] dom_state))"
-value "load_object 1 dom_state"
 
 end

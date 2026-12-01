@@ -1,15 +1,16 @@
+(*  Title:      WebFormalization/JSQuerySelector.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>CSS selectors\<close>
+
 theory JSQuerySelector
 imports JSDOM
 begin
 
-(* ==========================================================================
-   querySelector / querySelectorAll
-
-   Selectors match VDOMElement heap entries.  As in the DOM, results follow
-   document order: since identifiers grow in allocation order, the heap is
-   sorted by identifier before searching (the heap list itself is not in
-   document order, see element_by_id in JSMemoryModel).
-   ========================================================================== *)
+text \<open>
+Selectors match VDOMElement heap entries. As in the DOM, results follow document order: since identifiers grow in allocation order, the heap is sorted by identifier before searching (the heap list itself is not in document order, see \<^verbatim>\<open>element_by_id\<close> in JSMemoryModel).
+\<close>
 
 fun tag_of :: "js_vle => string option" where
   "tag_of (VDOMElement t _) = Some t"
@@ -62,23 +63,18 @@ definition JS_querySelectorAll_yellow :: "string => js_state => js_state" where
   "JS_querySelectorAll_yellow sel st =
      fold (%obj_id acc. change_element_color obj_id ''yellow'' acc) (querySelectorAll st sel) st"
 
-(* Demo state: the canonical dom_state (JSDOM) extended with two list
-   items allocated with alloc_dom_element (ids 3 and 4). *)
+text \<open>
+Demo state: the canonical \<^verbatim>\<open>dom_state\<close> (JSDOM) extended with two list items allocated with \<^verbatim>\<open>alloc_dom_element\<close> (ids 3 and 4).
+\<close>
 definition demo_state :: js_state where
   "demo_state =
      (let (_, s1) = alloc_dom_element ''li'' [(''class'', VString ''item'')] dom_state;
           (_, s2) = alloc_dom_element ''li'' [(''id'', VString ''special'')] s1
       in s2)"
 
-value "demo_state"
-value "querySelector demo_state ''p''"
-value "querySelector demo_state ''#msg''"
-value "querySelectorAll demo_state ''li''"
-value "JS_querySelector_blue ''#msg'' demo_state"
-value "JS_querySelectorAll_yellow ''li'' demo_state"
-
-(* Document order: the first li in the document (id 3) is returned, and
-   querySelectorAll lists the matches in document order. *)
+text \<open>
+Document order: the first li in the document (id 3) is returned, and querySelectorAll lists the matches in document order.
+\<close>
 lemma querySelector_document_order:
   "querySelector demo_state ''li'' = Some 3"
   by eval

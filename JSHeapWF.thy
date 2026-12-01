@@ -1,10 +1,17 @@
+(*  Title:      WebFormalization/JSHeapWF.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>Heap well-formedness\<close>
+
 theory JSHeapWF
 imports JSDOM
 begin
 
-(* ==========================================================================
-   Heap Well-Formedness Invariant
-   ========================================================================== *)
+text \<open>
+The heap is well-formed when its identifiers are pairwise distinct. We show that this invariant holds for the canonical initial state and is preserved by allocation, writes, removal and DOM construction.
+\<close>
+
 
 definition distinct_heap_ids :: "heap => bool" where
   "distinct_heap_ids h = distinct (map fst h)"
@@ -26,17 +33,13 @@ lemma distinct_heap_ids_append:
   by (auto simp: distinct_heap_ids_def)
 
 
-(* ==========================================================================
-   Main invariant
-   ========================================================================== *)
+subsection \<open>Main invariant\<close>
 
 definition heap_wf :: "js_state => bool" where
   "heap_wf s = distinct_heap_ids (Heap_s s)"
 
 
-(* ==========================================================================
-   Maximum heap identifier
-   ========================================================================== *)
+subsection \<open>Maximum heap identifier\<close>
 
 lemma max_heap_id_upper:
   "x : set (map fst h) ==> x <= max_heap_id h"
@@ -98,9 +101,7 @@ proof
 qed
 
 
-(* ==========================================================================
-   Helper lemmas for filtered association lists
-   ========================================================================== *)
+subsection \<open>Helper lemmas for filtered association lists\<close>
 
 lemma distinct_map_fst_filter:
   assumes D:
@@ -166,9 +167,7 @@ lemma obj_id_notin_filtered_fst:
   by (induct h) auto
 
 
-(* ==========================================================================
-   Allocation freshness
-   ========================================================================== *)
+subsection \<open>Allocation freshness\<close>
 
 lemma alloc_object_fresh:
   "fst (alloc_object props s) ~:
@@ -200,9 +199,7 @@ proof -
 qed
 
 
-(* ==========================================================================
-   Allocation preserves well-formedness
-   ========================================================================== *)
+subsection \<open>Allocation preserves well-formedness\<close>
 
 lemma alloc_object_preserves_wf:
   assumes WF:
@@ -261,9 +258,7 @@ proof -
 qed
 
 
-(* ==========================================================================
-   Write / remove preserve well-formedness
-   ========================================================================== *)
+subsection \<open>Write / remove preserve well-formedness\<close>
 
 lemma write_object_preserves_distinct_ids:
   assumes D:
@@ -364,9 +359,7 @@ lemma remove_object_preserves_wf:
   by (rule remove_object_preserves_distinct_ids)
 
 
-(* ==========================================================================
-   Initial state
-   ========================================================================== *)
+subsection \<open>Initial state\<close>
 
 lemma browser_init_state_wf:
   "heap_wf browser_init_state"
@@ -376,9 +369,7 @@ lemma browser_init_state_wf:
       browser_init_state_def)
 
 
-(* ==========================================================================
-   DOM construction preserves the invariant
-   ========================================================================== *)
+subsection \<open>DOM construction preserves the invariant\<close>
 
 lemma build_dom_node_preserves_wf:
   assumes WF:
@@ -430,9 +421,7 @@ next
 qed
 
 
-(* ==========================================================================
-   dom_state is well-formed
-   ========================================================================== *)
+subsection \<open>The canonical DOM state is well-formed\<close>
 
 lemma dom_state_wf:
   "heap_wf dom_state"

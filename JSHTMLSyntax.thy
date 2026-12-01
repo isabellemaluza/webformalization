@@ -1,10 +1,16 @@
+(*  Title:      WebFormalization/JSHTMLSyntax.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>HTML surface syntax\<close>
+
 theory JSHTMLSyntax
 imports JSMemoryModel
 begin
 
-(* ==========================================================================
-   Surface syntax of HTML documents
-   ========================================================================== *)
+text \<open>
+Abstract syntax of HTML documents: elements with a tag, a list of attributes (including onclick and onmouseover event handlers) and a list of children, and text nodes.
+\<close>
 
 datatype html_attr =
     Attr string string
@@ -14,20 +20,5 @@ datatype html_attr =
 datatype html_node =
     HtmlText string
   | HtmlElement string "html_attr list" "html_node list"
-
-value "HtmlText ''Ola''"
-
-value "HtmlElement ''p''
-         [Attr ''id'' ''msg'', Attr ''color'' ''yellow'']
-         [HtmlText ''Ola'']"
-
-value "HtmlElement ''button''
-         [AttrOnClick
-            (ESeq
-               (ECall (EVar ''alert'') [EConst (VString ''Ola'')])
-               (ECall (EVar ''changeColor'')
-                      [ECall (EVar ''getElementById'') [EConst (VString ''msg'')],
-                       EConst (VString ''blue'')]))]
-         [HtmlText ''Clique'']"
 
 end

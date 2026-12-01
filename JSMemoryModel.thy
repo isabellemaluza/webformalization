@@ -1,10 +1,14 @@
+(*  Title:      WebFormalization/JSMemoryModel.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>Memory model\<close>
+
 theory JSMemoryModel
 imports Complex_Main
 begin
 
-(* ==========================================================================
-   Base types
-   ========================================================================== *)
+subsection \<open>Base types\<close>
 
 datatype builtin =
     BAlert
@@ -50,9 +54,7 @@ record js_state =
   Events_s :: event_queue
   Alerts_s :: "string list"
 
-(* ==========================================================================
-   Object properties
-   ========================================================================== *)
+subsection \<open>Object properties\<close>
 
 fun get_prop :: "string => (string * js_vle) list => js_vle option" where
   "get_prop key [] = None"
@@ -63,9 +65,7 @@ fun update_prop :: "string => js_vle => (string * js_vle) list => (string * js_v
 | "update_prop key val ((k,v)#xs) =
      (if k = key then (key,val)#xs else (k,v)#update_prop key val xs)"
 
-(* ==========================================================================
-   Stack (lexical variables)
-   ========================================================================== *)
+subsection \<open>Stack (lexical variables)\<close>
 
 fun lookup_stack :: "string => stack => js_vle option" where
   "lookup_stack x [] = None"
@@ -97,9 +97,7 @@ fun pop_frame :: "js_state => js_state" where
         []       => state
       | _ # rest => state(|Stack_s := rest|))"
 
-(* ==========================================================================
-   Heap
-   ========================================================================== *)
+subsection \<open>Heap\<close>
 
 fun load_object :: "nat => js_state => js_vle option" where
   "load_object obj_id state =
@@ -147,9 +145,9 @@ fun write_window :: "nat => (string * js_vle) list => js_state => js_state" wher
 fun insert_dom_element :: "nat => string => (string * js_vle) list => js_state => js_state" where
   "insert_dom_element obj_id tag props state = write_object obj_id (VDOMElement tag props) state"
 
-(* Domain operation shared by the changeColor builtin (JSEval), the
-   querySelector examples (JSQuerySelector) and the idempotence proofs
-   (JSProofs). *)
+text \<open>
+Domain operation shared by the changeColor builtin (JSEval), the querySelector examples (JSQuerySelector) and the idempotence proofs (JSProofs).
+\<close>
 fun change_element_color :: "nat => string => js_state => js_state" where
   "change_element_color obj_id color state =
      (case load_object obj_id state of
@@ -157,15 +155,11 @@ fun change_element_color :: "nat => string => js_state => js_state" where
           write_dom_element obj_id tag (update_prop ''color'' (VString color) props) state
       | _ => state)"
 
-(* ==========================================================================
-   Element lookup in document order
+subsection \<open>Element lookup in document order\<close>
 
-   Allocation always uses a fresh identifier larger than every identifier
-   in the heap, so identifiers increase in document order.  The heap list
-   itself is NOT in document order (allocation and writes put entries at
-   the front), so lookups that must follow document order sort the heap
-   by identifier first.
-   ========================================================================== *)
+text \<open>
+Allocation always uses a fresh identifier larger than every identifier in the heap, so identifiers increase in document order. The heap list itself is NOT in document order (allocation and writes put entries at the front), so lookups that must follow document order sort the heap by identifier first.
+\<close>
 
 fun has_id :: "string => js_vle => bool" where
   "has_id x (VDOMElement _ props) = (get_prop ''id'' props = Some (VString x))"
@@ -177,14 +171,11 @@ definition element_by_id :: "string => js_state => nat option" where
         None        => None
       | Some (k, _) => Some k)"
 
-(* ==========================================================================
-   Canonical initial state
+subsection \<open>Canonical initial state\<close>
 
-   A single "empty" initial state containing only the global window with
-   the builtins.  Every state with DOM content is obtained by applying
-   alloc_dom_element / build_dom_list (see JSDOM) to this state, never by
-   writing heap entries with fixed identifiers by hand.
-   ========================================================================== *)
+text \<open>
+A single "empty" initial state containing only the global window with the builtins. Every state with DOM content is obtained by applying \<^verbatim>\<open>alloc_dom_element\<close> / \<^verbatim>\<open>build_dom_list\<close> (see JSDOM) to this state, never by writing heap entries with fixed identifiers by hand.
+\<close>
 
 definition browser_init_state :: js_state where
   "browser_init_state = (|
@@ -200,9 +191,5 @@ definition browser_init_state :: js_state where
      Events_s = [],
      Alerts_s = []
    |)"
-
-value "browser_init_state"
-value "load_object 0 browser_init_state"
-value "alloc_dom_element ''div'' [(''color'', VString ''red'')] browser_init_state"
 
 end

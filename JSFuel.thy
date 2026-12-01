@@ -1,18 +1,18 @@
+(*  Title:      WebFormalization/JSFuel.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>Fuel monotonicity\<close>
+
 theory JSFuel
 imports JSEval
 begin
 
-(* ==========================================================================
-   Fuel monotonicity
+text \<open>
+If an evaluation finishes (does not run out of fuel) with fuel n, then it finishes with the SAME value and the SAME final state with any larger amount of fuel m. This justifies the use of a fixed \<^verbatim>\<open>default_fuel\<close>: the result of a finished evaluation does not depend on the amount of fuel.
 
-   If an evaluation finishes (does not run out of fuel) with fuel n, then
-   it finishes with the SAME value and the SAME final state with any fuel
-   m >= n.  This justifies the use of a fixed default_fuel: the result of a
-   finished evaluation does not depend on the amount of fuel.
-
-   The property relies on fuel exhaustion being propagated (None) instead
-   of being turned into an ordinary value; see JSEval.
-   ========================================================================== *)
+The property relies on fuel exhaustion being propagated (None) instead of being turned into an ordinary value; see JSEval.
+\<close>
 
 definition eval_succeeds :: "nat => expr => js_state => bool" where
   "eval_succeeds n e s = (eval_expr_fuel n e s ~= None)"
@@ -26,11 +26,9 @@ lemma eval_exprs_fuel_0:
   by simp
 
 
-(* --------------------------------------------------------------------------
-   One additional unit of fuel does not change a finished evaluation.
-   Proved by induction on the fuel, simultaneously for expressions and
-   expression lists.
-   -------------------------------------------------------------------------- *)
+text \<open>
+One additional unit of fuel does not change a finished evaluation. Proved by induction on the fuel, simultaneously for expressions and expression lists.
+\<close>
 
 lemma eval_fuel_step:
   "(ALL e s. eval_expr_fuel n e s ~= None -->
@@ -89,9 +87,7 @@ lemma eval_exprs_fuel_Suc:
   using eval_fuel_step by blast
 
 
-(* --------------------------------------------------------------------------
-   Fuel monotonicity
-   -------------------------------------------------------------------------- *)
+subsection \<open>Monotonicity theorems\<close>
 
 theorem eval_expr_fuel_mono:
   assumes EV: "eval_expr_fuel n e s = Some r"
@@ -129,8 +125,9 @@ proof -
     by simp
 qed
 
-(* A finished evaluation with the default fuel gives the same result with
-   any larger amount of fuel. *)
+text \<open>
+A finished evaluation with the default fuel gives the same result with any larger amount of fuel.
+\<close>
 corollary eval_expr_stable:
   assumes "eval_expr e s = Some r" "default_fuel <= m"
   shows "eval_expr_fuel m e s = Some r"
@@ -141,19 +138,29 @@ proof -
 qed
 
 
-(* --------------------------------------------------------------------------
-   Executable example: the sequence below needs 4 units of fuel.  With
-   less fuel it does not finish; with 4 or more it always gives the same
-   result (the alert is recorded).
-   -------------------------------------------------------------------------- *)
+subsection \<open>Example\<close>
+
+text \<open>
+The sequence below needs 4 units of fuel. With less fuel it does not finish; with 4 or more it always gives the same result, in which the alert has been recorded.
+\<close>
 
 definition fuel_example :: expr where
   "fuel_example =
      ESeq (ECall (EVar ''alert'') [EConst (VString ''x'')])
           (EConst (VNumber 1))"
 
-value "eval_expr_fuel 3 fuel_example browser_init_state"
-value "eval_expr_fuel 4 fuel_example browser_init_state"
-value "eval_expr_fuel 10 fuel_example browser_init_state"
+lemma fuel_example_3:
+  "eval_expr_fuel 3 fuel_example browser_init_state = None"
+  by eval
+
+lemma fuel_example_4_10:
+  "eval_expr_fuel 10 fuel_example browser_init_state =
+   eval_expr_fuel 4 fuel_example browser_init_state"
+  by eval
+
+lemma fuel_example_alert:
+  "map_option (Alerts_s o snd) (eval_expr_fuel 4 fuel_example browser_init_state) =
+   Some [''x'']"
+  by eval
 
 end

@@ -1,15 +1,19 @@
+(*  Title:      WebFormalization/JSLocality.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>Locality of heap operations\<close>
+
 theory JSLocality
 imports JSHeapWF
 begin
 
-(* ==========================================================================
-   Locality of Heap Operations
-   ========================================================================== *)
+text \<open>
+Heap operations are local: writing, removing or recoloring one heap cell does not change what is observed at any other identifier. Heap states are compared extensionally, through the values observed by every identifier.
+\<close>
 
 
-(* ==========================================================================
-   Helper lemmas for find/filter on association lists
-   ========================================================================== *)
+subsection \<open>Helper lemmas for find/filter on association lists\<close>
 
 lemma find_filter_other_key:
   assumes IJ: "i ~= j"
@@ -55,9 +59,7 @@ next
 qed
 
 
-(* ==========================================================================
-   Basic load/write locality
-   ========================================================================== *)
+subsection \<open>Basic load/write locality\<close>
 
 lemma load_object_write_same:
   "load_object i (write_object i v s) = Some v"
@@ -123,9 +125,7 @@ proof -
 qed
 
 
-(* ==========================================================================
-   Extensional heap equivalence
-   ========================================================================== *)
+subsection \<open>Extensional heap equivalence\<close>
 
 definition heap_ext_eq :: "js_state => js_state => bool" where
   "heap_ext_eq s1 s2 =
@@ -155,9 +155,7 @@ lemma heap_ext_eq_trans:
   by auto
 
 
-(* ==========================================================================
-   Independent writes commute extensionally
-   ========================================================================== *)
+subsection \<open>Independent writes commute extensionally\<close>
 
 lemma write_object_commute_load:
   assumes IJ: "i ~= j"
@@ -285,9 +283,7 @@ proof
 qed
 
 
-(* ==========================================================================
-   DOM writes inherit heap locality
-   ========================================================================== *)
+subsection \<open>DOM writes inherit heap locality\<close>
 
 lemma load_object_write_dom_same:
   "load_object i
@@ -323,9 +319,7 @@ theorem write_dom_element_commute_ext:
   by (rule write_object_commute_ext)
 
 
-(* ==========================================================================
-   change_element_color locality
-   ========================================================================== *)
+subsection \<open>Locality of color changes\<close>
 
 lemma load_object_change_color_independent:
   assumes IJ: "i ~= j"
@@ -541,9 +535,7 @@ next
 qed
 
 
-(* ==========================================================================
-   Aliases used by higher-level proofs
-   ========================================================================== *)
+subsection \<open>Aliases used by higher-level proofs\<close>
 
 lemma write_object_observational_independent:
   assumes IJ: "i ~= j"

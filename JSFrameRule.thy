@@ -1,6 +1,25 @@
+(*  Title:      WebFormalization/JSFrameRule.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>Frame rules and event reordering\<close>
+
 theory JSFrameRule
 imports JSObsEquiv JSFuel
 begin
+
+text \<open>
+This theory proves three kinds of results:
+
+  \<^item> Heap-level frame rules: writes to distinct heap cells commute up to extensional heap equivalence (\<^verbatim>\<open>heap_ext_eq\<close>).
+  \<^item> Event reordering: two events whose handlers change the color of DISTINCT elements commute, for ANY state in which the handlers are installed and the builtin changeColor is visible. The result is proved against the real event semantics (\<^verbatim>\<open>make_event_handler\<close>, which runs the handler body with the evaluator of JSEval); nothing is assumed about the intermediate states.
+  \<^item> Last-write-wins law for repeated color changes of the same element.
+
+Two executions are compared with \<^verbatim>\<open>state_equiv\<close>: same heap contents (\<^verbatim>\<open>heap_ext_eq\<close>), same stack, same alerts and same event queue. Exact equality of states does not hold in general, because the heap is a list whose order depends on the order of the writes (see the example \<^verbatim>\<open>two_buttons_heaps_differ\<close> below).
+\<close>
+
+
+subsection \<open>Heap-level frame rule\<close>
 
 theorem frame_rule_write_object:
   assumes IJ: "i ~= j"
@@ -25,6 +44,9 @@ theorem frame_rule_write_dom_element:
   using IJ
   by (rule write_dom_element_commute_ext)
 
+
+subsection \<open>Locality of color change\<close>
+
 lemma frame_rule_change_color_load:
   assumes IJ: "i ~= j"
   shows
@@ -35,6 +57,10 @@ lemma frame_rule_change_color_load:
   using IJ
   by (rule load_object_change_color_independent)
 
+
+text \<open>
+What \<^verbatim>\<open>load_object\<close> observes after a color change, for any identifier.
+\<close>
 lemma load_object_change_color:
   "load_object x (change_element_color k c s) =
    (if x = k then
@@ -56,6 +82,10 @@ next
              split: option.splits js_vle.splits)
 qed
 
+
+text \<open>
+Color changes on distinct elements commute up to \<^verbatim>\<open>heap_ext_eq\<close>.
+\<close>
 lemma change_color_commute_ext:
   assumes D: "k1 ~= k2"
   shows
@@ -76,6 +106,10 @@ proof
              del: load_object.simps change_element_color.simps)
 qed
 
+
+text \<open>
+A color change touches only the heap.
+\<close>
 lemma change_color_Stack:
   "Stack_s (change_element_color k c s) = Stack_s s"
   by (auto simp: Let_def split: option.splits js_vle.splits)
@@ -87,6 +121,9 @@ lemma change_color_Alerts:
 lemma change_color_Events:
   "Events_s (change_element_color k c s) = Events_s s"
   by (auto simp: Let_def split: option.splits js_vle.splits)
+
+
+subsection \<open>Event sequences\<close>
 
 fun run_events ::
   "(js_event_kind * nat) list => js_state => js_state"
@@ -114,6 +151,9 @@ lemma run_events_two:
      (make_event_handler ev_i i s)"
   by simp
 
+
+subsection \<open>Equivalence of executions\<close>
+
 definition state_equiv :: "js_state => js_state => bool" where
   "state_equiv s1 s2 =
      (heap_ext_eq s1 s2 &
@@ -124,6 +164,13 @@ definition state_equiv :: "js_state => js_state => bool" where
 lemma state_equiv_refl:
   "state_equiv s s"
   by (simp add: state_equiv_def heap_ext_eq_refl)
+
+
+subsection \<open>Color handlers\<close>
+
+text \<open>
+A color handler is an event handler whose body is a call \<^verbatim>\<open>changeColor(ref, c)\<close>, where \<^verbatim>\<open>ref\<close> is a constant reference to an element k and \<^verbatim>\<open>c\<close> is a color. An event (ev, i) is a color event in state s if element i has such a handler installed for ev. The environment is well-behaved (\<^verbatim>\<open>js_env_ok\<close>) if the global changeColor is the builtin and is not shadowed by a local variable on the stack.
+\<close>
 
 definition color_body :: "nat => string => expr" where
   "color_body k c =
@@ -141,6 +188,9 @@ definition js_env_ok :: "js_state => bool" where
   "js_env_ok s =
      (load_global ''changeColor'' s = Some (VBuiltin BChangeColor) &
       lookup_stack ''changeColor'' (Stack_s s) = None)"
+
+
+subsubsection \<open>Auxiliary facts about frames and properties\<close>
 
 lemma pop_frame_push_frame:
   "pop_frame (push_frame f s) = s"
@@ -162,6 +212,9 @@ lemma prop_of_event_not_color:
 lemma load_global_window:
   "load_global x s = Some v ==> EX w. load_object 0 s = Some (VWindow w)"
   by (auto simp del: load_object.simps split: option.splits js_vle.splits)
+
+
+subsubsection \<open>Evaluation of a color handler\<close>
 
 lemma eval_color_body:
   assumes G: "load_global ''changeColor'' s = Some (VBuiltin BChangeColor)"
@@ -201,6 +254,9 @@ proof -
              del: push_frame.simps pop_frame.simps change_element_color.simps)
 qed
 
+
+subsubsection \<open>Effect of a color event: exactly one color change\<close>
+
 lemma color_event_effect:
   assumes C: "color_event s ev i k c"
       and ENV: "js_env_ok s"
@@ -222,6 +278,9 @@ proof -
     by (rule run_color_handler [OF G V])
   finally show ?thesis .
 qed
+
+
+subsubsection \<open>Color changes preserve installed handlers and the environment\<close>
 
 lemma handler_preserved_by_color:
   assumes L: "load_object i s = Some (VDOMElement tag props)"
@@ -326,6 +385,13 @@ proof -
     using G V by blast
 qed
 
+
+subsection \<open>Event reordering theorem\<close>
+
+text \<open>
+Two color events commute whenever they change the color of distinct elements (or set the same color on the same element). The events may target any elements, even the same one, and the first event may change the very element that holds the second handler.
+\<close>
+
 theorem color_events_commute:
   assumes ENV: "js_env_ok s"
       and A: "color_event s ev1 i1 k1 c1"
@@ -385,6 +451,16 @@ proof -
   qed
 qed
 
+
+subsection \<open>Concrete instance: two buttons painting two paragraphs\<close>
+
+text \<open>
+  \<^item> id 1: paragraph \<^verbatim>\<open>p#a\<close>
+  \<^item> id 2: paragraph \<^verbatim>\<open>p#b\<close>
+  \<^item> id 3: button whose onclick handler turns \<^verbatim>\<open>p#a\<close> red
+  \<^item> id 4: button whose onclick handler turns \<^verbatim>\<open>p#b\<close> blue
+\<close>
+
 definition two_buttons_html :: "html_node list" where
   "two_buttons_html = [
      HtmlElement ''p'' [Attr ''id'' ''a''] [HtmlText ''A''],
@@ -428,6 +504,9 @@ proof (intro exI conjI)
     by simp
 qed
 
+text \<open>
+Clicking the two buttons in either order gives equivalent states.
+\<close>
 corollary two_buttons_commute:
   "state_equiv
      (run_events [(EvClick, 3), (EvClick, 4)] two_buttons_state)
@@ -435,15 +514,28 @@ corollary two_buttons_commute:
   by (rule color_events_commute [OF two_buttons_env two_buttons_button1 two_buttons_button2])
      simp
 
+text \<open>
+The heap lists themselves differ, so equality of states would be too strong: equivalence (\<^verbatim>\<open>state_equiv\<close>) is the right notion.
+\<close>
 lemma two_buttons_heaps_differ:
   "Heap_s (run_events [(EvClick, 3), (EvClick, 4)] two_buttons_state) ~=
    Heap_s (run_events [(EvClick, 4), (EvClick, 3)] two_buttons_state)"
   by eval
 
+text \<open>
+The distinctness hypothesis cannot be dropped: two different colors on the same element do not commute.
+\<close>
 lemma same_target_order_matters:
   "load_object 1 (change_element_color 1 ''blue'' (change_element_color 1 ''red'' two_buttons_state)) ~=
    load_object 1 (change_element_color 1 ''red'' (change_element_color 1 ''blue'' two_buttons_state))"
   by eval
+
+
+subsection \<open>Absorption law for repeated writes to the SAME element\<close>
+
+text \<open>
+The last color wins.
+\<close>
 
 lemma change_element_color_absorbs:
   "change_element_color i c2
@@ -651,23 +743,5 @@ proof -
     by (rule state_eq_imp_obs_equiv)
 qed
 
-
-value
-  "change_element_color 1 ''blue''
-     (change_element_color 2 ''red'' dom_state)"
-
-value
-  "change_element_color 2 ''red''
-     (change_element_color 1 ''blue'' dom_state)"
-
-value
-  "run_events
-     [(EvClick, 1), (EvMouseOver, 2)]
-     dom_state"
-
-value
-  "run_events
-     [(EvClick, 3), (EvClick, 4)]
-     two_buttons_state"
 
 end

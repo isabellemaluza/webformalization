@@ -1,13 +1,16 @@
+(*  Title:      WebFormalization/JSObsEquiv.thy
+    Authors:    Isabelle Maluza Paes dos Reis and Alexandre Garcia de Oliveira
+*)
+
+section \<open>Observational equivalence\<close>
+
 theory JSObsEquiv
 imports JSRender JSLocality JSProofs JSAbsEvent
 begin
 
-(* ==========================================================================
-   Observational Equivalence
-
-   Two states are observationally equivalent when they produce the same
-   rendered HTML and the same alert history.
-   ========================================================================== *)
+text \<open>
+Two states are observationally equivalent when they produce the same rendered HTML and the same alert history.
+\<close>
 
 definition observable ::
   "js_state => dom_pos => html_node list * string list"
@@ -24,9 +27,7 @@ where
       Alerts_s s1 = Alerts_s s2)"
 
 
-(* ==========================================================================
-   Characterization through observable
-   ========================================================================== *)
+subsection \<open>Characterization through observable\<close>
 
 lemma obs_equiv_iff_observable:
   "obs_equiv s1 s2 p =
@@ -34,9 +35,7 @@ lemma obs_equiv_iff_observable:
   by (simp add: obs_equiv_def observable_def)
 
 
-(* ==========================================================================
-   Basic properties
-   ========================================================================== *)
+subsection \<open>Basic properties\<close>
 
 lemma obs_equiv_refl:
   "obs_equiv s s p"
@@ -63,9 +62,7 @@ lemma obs_equiv_trans:
   by (auto simp: obs_equiv_def)
 
 
-(* ==========================================================================
-   State equality implies observational equivalence
-   ========================================================================== *)
+subsection \<open>State equality implies observational equivalence\<close>
 
 lemma state_eq_imp_obs_equiv:
   assumes EQ:
@@ -76,9 +73,7 @@ lemma state_eq_imp_obs_equiv:
   by (simp add: obs_equiv_def)
 
 
-(* ==========================================================================
-   Projection lemmas
-   ========================================================================== *)
+subsection \<open>Projection lemmas\<close>
 
 lemma obs_equiv_tohtml:
   assumes E:
@@ -98,9 +93,7 @@ lemma obs_equiv_alerts:
   by (simp add: obs_equiv_def)
 
 
-(* ==========================================================================
-   Event absorption
-   ========================================================================== *)
+subsection \<open>Event absorption\<close>
 
 theorem absorbed_event_preserves_obs_equiv:
   assumes ABS:
@@ -131,9 +124,7 @@ theorem absorption_implies_alerts_stable:
   by simp
 
 
-(* ==========================================================================
-   Idempotence gives observational equivalence
-   ========================================================================== *)
+subsection \<open>Idempotence gives observational equivalence\<close>
 
 theorem color_change_idempotent_obs:
   "obs_equiv
@@ -155,9 +146,7 @@ proof -
 qed
 
 
-(* ==========================================================================
-   Equal color-change results are observationally equivalent
-   ========================================================================== *)
+subsection \<open>Equal color-change results are observationally equivalent\<close>
 
 lemma color_change_same_result_obs:
   assumes EQ:
@@ -172,9 +161,7 @@ lemma color_change_same_result_obs:
   by (simp add: obs_equiv_def)
 
 
-(* ==========================================================================
-   Concrete absorbed-event examples
-   ========================================================================== *)
+subsection \<open>Concrete absorbed-event examples\<close>
 
 lemma absorbed_click_on_paragraph_obs:
   "obs_equiv
@@ -260,21 +247,5 @@ proof -
     by (simp add: obs_equiv_def)
 qed
 
-
-(* ==========================================================================
-   Executable examples
-   ========================================================================== *)
-
-value "observable dom_state sample_pos"
-
-value
-  "observable
-     (make_event_handler EvClick 2 dom_state)
-     sample_pos"
-
-value
-  "observable
-     (change_element_color 1 ''blue'' dom_state)
-     sample_pos"
 
 end
